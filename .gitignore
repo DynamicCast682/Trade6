@@ -1,0 +1,7 @@
+data
+layers.txt
+**/cny_data
+.env
+.idea
+**/.idea
+**/__pycache__
