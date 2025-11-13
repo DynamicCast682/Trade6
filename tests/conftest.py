@@ -1,30 +1,25 @@
 import asyncio
 import os
-from os.path import abspath, dirname
-from pathlib import Path
 
+import pandas as pd
+import pytest
 import pytest_asyncio
 from tinkoff.invest import CandleInterval
-from typing_extensions import AsyncGenerator
-
-import pytest
 from tinkoff.invest.async_services import AsyncServices
+from typing_extensions import AsyncGenerator
 
 from src.brokers.tinkoff import TinkoffBroker
 from src.configuration import configuration
 from src.logger import log
-
-import pandas as pd
-
 from src.market_data.tinkoff.TinkoffCandles import TinkoffCandles
+from test_consts import cny_figi
+
+from fixtures.futures_m import *
+from fixtures.real_frames import *
 
 pd.set_option('display.max_columns', None)
 
-sandbox_token = "t.uL7bQIC2J9LXce2HVK_QvKFU0wDb0jEgP34EJvnwVNb497JtGuXjUghQgNCO-u7Qfy2P5m792F4ClCRv7VV6uw"
 
-cny_data = Path(abspath(os.path.join(dirname(__file__), 'unit', 'cny_data')))
-
-cny_figi = "FUTCNY122500"
 
 
 @pytest.fixture(scope="session")

@@ -2,18 +2,57 @@
 import numpy as np
 import pandas as pd
 
-from back.futures_m.conftest import h1_target, m15_target, m3_target
 from src.logger import log
+from test_consts import *
+
+
+def futures_m_ohlc_bug(futures_m):
+    frame = futures_m.df_m1
+    #12.99,12.1,12.99,12.99
+    mask = np.isclose(frame['open'], 12.99)
+    assert np.any(mask)
+    mask &= np.isclose(frame['high'], 12.1)
+    assert np.any(mask)
+    mask &= np.isclose(frame['low'], 12.99)
+    assert np.any(mask)
+    mask &= np.isclose(frame['close'], 12.99)
+    assert np.any(mask)
+    w = np.where(mask)
+    log.info(w)
+    frame = frame.reset_index(drop=True)
+    first_bug_index = int(w[0][0])
+    log.info(frame.iloc[first_bug_index])
 
 
 def test_real_entry(futures_m_rendered):
     fm = futures_m_rendered
+    assert len(fm.df_m1) != len(fm.cci_h1)
+
+    target_near_first_h1_close = fm.df_h1.loc[near_first_h1_target]['close']
+
+    assert np.isclose(target_near_first_h1_close, 14.100, atol=0.1)
+
+
+    first_candle_time = fm.df_h1.index[0]
+    second_candle_time = fm.df_h1.index[1]
+    log.info(first_candle_time)
+    log.info(second_candle_time)
+
+    first_not_nan_cci = fm.df_h1.index[np.where(~np.isnan(fm.cci_h1))[0][0]]
+    log.info(first_not_nan_cci)
+
+    target_near_first_h1_cci = fm.cci_h1.loc[near_first_h1_target]
+
+    assert np.isclose(target_near_first_h1_cci, 196.13, atol=0.15)
 
     target_h1_cci = fm.cci_h1.loc[h1_target]
     target_h1_cci_ma = fm.cci_ma_h1.loc[h1_target]
 
     log.info(target_h1_cci)
     log.info(target_h1_cci_ma)
+
+    found_indexes = np.where(np.isclose(fm.cci_h1, 262.29, atol=0.05))[0]
+
 
     assert np.isclose(target_h1_cci, 262.29, atol=0.15)
     assert np.isclose(target_h1_cci_ma, 14.54, atol=0.15)
@@ -107,28 +146,3 @@ def test_real_entry(futures_m_rendered):
     assert fm.dmi_ok[m3_target_index] == True
 
 
-
-
-
-def test_build_signals(futures_m_rendered):
-    fm = futures_m_rendered
-    signals = fm.signals
-
-
-
-    # assert np.any(signals['entry_short'])
-    # assert np.any(signals['entry_long'])
-    #
-    #
-    #
-    # # log.info(signals)
-    # is_long1 = signals.loc[m1_target]['entry_long']
-    # assert is_long1 == True
-
-def test_plot_entries(futures_m_rendered):
-
-    # orders = futures_m.build_orders()
-    # stats = futures_m.back_test(orders)
-    # fig = futures_m_rendered.plot_entries("2025-10-09", "2025-10-10 23:59")
-    fig = futures_m_rendered.plot_entries("2025-10-16 9:00", "2025-10-16 13:00")
-    fig.show()
