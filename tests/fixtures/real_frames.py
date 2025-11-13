@@ -4,6 +4,7 @@ import os
 import pandas as pd
 import pytest
 
+from src.market_data.FramesWork import FramesWork
 from test_consts import cny_data
 
 
@@ -26,12 +27,9 @@ def _get_frame(fileway):
 async def get_frame(fileway):
     return await asyncio.to_thread(_get_frame, fileway)
 
+async def get_all_frames(fileways: list[str]):
+    return await asyncio.gather(*[get_frame(fileway) for fileway in fileways])
 
-
-
-@pytest.fixture(scope="session")
-async def real_df_h1():
-    return await get_frame(cny_data / 'cny12.25.1h.csv')
 
 @pytest.fixture(scope="session")
 async def real_df_m1():
@@ -40,4 +38,16 @@ async def real_df_m1():
 @pytest.fixture(scope="session")
 async def real_df_m3():
     return await get_frame(cny_data / 'cny12.25.3min.csv')
+
+@pytest.fixture(scope="session")
+async def real_df_h1():
+    return await get_frame(cny_data / 'cny12.25.1h.csv')
+
+@pytest.fixture(scope="session")
+def resample_df_h1(real_df_m1):
+    return FramesWork(real_df_m1).df_h1
+
+
+
+
 

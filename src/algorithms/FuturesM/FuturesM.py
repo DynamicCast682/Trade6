@@ -10,11 +10,11 @@ class FuturesM:
     def __init__(self, df_m1, **kwargs):
         self.frames_work = FramesWork(df_m1)
 
-        self.df_m1 = self.frames_work.df_m1
-        self.df_m3 = self.frames_work.df_m3
-        self.df_m5 = self.frames_work.df_m5
-        self.df_m15 = self.frames_work.df_m15
-        self.df_h1 = self.frames_work.df_h1
+        self.df_m1 = self.frames_work.df_m1.copy()
+        self.df_m3 = self.frames_work.df_m3.copy()
+        self.df_m5 = self.frames_work.df_m5.copy()
+        self.df_m15 = self.frames_work.df_m15.copy()
+        self.df_h1 = self.frames_work.df_h1.copy()
 
         self.frames = self.frames_work.frames
 

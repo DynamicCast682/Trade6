@@ -13,6 +13,41 @@ class FramesWork:
         m15='15T',
         h1='1H',
     )
+    @staticmethod
+    def check_frame_step(df: pd.DataFrame, expected_freq: str):
+        """
+        Проверяет, что DataFrame имеет шаг expected_freq.
+        Если неправильных интервалов больше, чем правильных — raise.
+        Иначе возвращает True/False.
+        """
+        if df.empty:
+            raise ValueError("DataFrame пустой.")
+
+        if not isinstance(df.index, pd.DatetimeIndex):
+            raise TypeError("Индекс должен быть DatetimeIndex.")
+
+        diffs = df.index.to_series().diff().dropna()
+
+        if diffs.empty:
+            return True  # 1 строка — нормально
+
+        expected = pd.to_timedelta(expected_freq)
+
+        # булев массив: какие интервалы правильные
+        correct_mask = diffs == expected
+
+        num_correct = correct_mask.sum()
+        num_wrong = (~correct_mask).sum()
+
+        # если неправильных интервалов больше — явно битый фрейм → исключение
+        if num_wrong > num_correct:
+            raise ValueError(
+                f"Слишком много неверных интервалов: {num_wrong} неверных против {num_correct} верных. "
+                f"Ожидался шаг {expected_freq}."
+            )
+
+        # иначе просто возвращаем, ок или не ок (но без фатальной ошибки)
+        return num_wrong == 0
 
     def __init__(
         self,
@@ -91,8 +126,8 @@ class FramesWork:
         df = df[~df.index.duplicated(keep='last')]
 
         # сам ресемпл в M3
-        df_m3 = (
-            df.resample(rule, label='right', closed='right')
+        df_new = (
+            df.resample(rule, label='left', closed='left')
             .agg({
                 'open': 'first',
                 'high': 'max',
@@ -103,4 +138,4 @@ class FramesWork:
             .dropna(subset=['open', 'high', 'low', 'close'])
         )
 
-        return df_m3
+        return df_new
