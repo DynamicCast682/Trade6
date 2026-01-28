@@ -1,3 +1,5 @@
+import datetime
+
 import pandas as pd
 
 
@@ -9,6 +11,10 @@ def to_utc(ts):
         raise ValueError("Невозможно распарсить дату/время.")
     return ts
 
+def to_start_end(ts: pd.Timestamp):
+    day_start = ts.to_pydatetime().replace(minute=0, hour=0)
+    day_end = day_start + datetime.timedelta(days=1)
+    return day_start, day_end
 
 def cut_dataframe(df, start, end):
     ts_start = to_utc(start)

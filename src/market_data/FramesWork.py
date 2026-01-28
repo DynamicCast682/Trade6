@@ -53,20 +53,8 @@ class FramesWork:
         self,
         df_m1: pd.DataFrame
     ):
-        # 1) Нормализация всех входных фреймов
         self.df_m1 = df_m1
-        self.df_m3 = self.m1_to('3T')
-        self.df_m5 = self.m1_to('5T')
-        self.df_m15 = self.m1_to('15T')
-        self.df_h1 = self.m1_to('1H')
 
-        self.frames: Dict[str, pd.DataFrame] = dict(
-            m1=self.df_m1,
-            m3=self.df_m3,
-            m5=self.df_m5,
-            m15=self.df_m15,
-            h1=self.df_h1,
-        )
     def m1_to(self, rule):
         return self._m1_to(self.df_m1, rule)
 

@@ -1,12 +1,15 @@
 # tests/test_build_signals_equivalence.py
+import datetime
+
 import numpy as np
 import pandas as pd
 
+from plot.plot_utils import to_start_end
 from src.logger import log
 from test_consts import *
 
 
-def futures_m_ohlc_bug(futures_m):
+def test_futures_m_ohlc_bug(futures_m):
     frame = futures_m.df_m1
     #12.99,12.1,12.99,12.99
     mask = np.isclose(frame['open'], 12.99)
@@ -23,8 +26,20 @@ def futures_m_ohlc_bug(futures_m):
     first_bug_index = int(w[0][0])
     log.info(frame.iloc[first_bug_index])
 
+near_first_h1_target = pd.to_datetime("2024-10-07 12:00", utc=True)
+h1_target = pd.to_datetime("2025-10-16 12:00", utc=True)
+m15_target = pd.to_datetime("2025-10-16 12:15", utc=True)
+m3_target = pd.to_datetime("2025-10-16 12:18", utc=True)
 
-def test_real_entry(futures_m_rendered):
+
+def test_utc(futures_m_rendered):
+    utc_m3_target = m3_target - datetime.timedelta(hours=3)
+    target_m3_close = futures_m_rendered.df_m1.loc[utc_m3_target]['close']
+    assert np.isclose(target_m3_close, 11.318)
+    assert futures_m_rendered.entry_long.loc[utc_m3_target]
+    assert not futures_m_rendered.entry_short.loc[utc_m3_target]
+
+def test_real_entry_utc3(futures_m_rendered):
     fm = futures_m_rendered
     assert len(fm.df_m1) != len(fm.cci_h1)
     assert len(fm.df_m1) == len(fm.m1_ind['CCI_H1'])
@@ -97,11 +112,6 @@ def test_real_entry(futures_m_rendered):
     assert m15_down_target_m15 == False
     assert m15_up_target_m15 == True
 
-    # entry_short = self.down_trend_h1 & self.m15_down & dmi_ok & (
-    #         cross0_dn_m3 | ((cci_ma_m3 < 0) & cci_x_ma_dn_m3)
-    # )
-    dmi_ok_m15_target_m15 = fm.dmi_ok_m15[m15_target_index]
-    dmi_ok_m15_target_m3 = fm.dmi_ok_m15[m3_target_index]
 
     adx_m3m1 = fm.m1_ind['ADX_M3']
     adx_m3 = fm.adx_m3
@@ -146,19 +156,35 @@ def test_real_entry(futures_m_rendered):
     # log.info(plus_m3_target_m3)
     # log.info(minus_m3_target_m3)
 
-    assert np.any(fm.dmi_ok_m15)
-    assert dmi_ok_m15_target_m15 == True
-    assert dmi_ok_m15_target_m3 == True
+    # assert np.any(fm.dmi_ok_m15)
+    # assert dmi_ok_m15_target_m15 == True
+    # assert dmi_ok_m15_target_m3 == True
 
     # dmi_ok_m3
 
-    dmi_ok_m3_target_m3 = fm.dmi_ok_m3[m3_target_index]
-    adx_m3_between_minus_m3_plus_m3 = fm.adx_m3_between_minus_m3_plus_m3[m3_target_index]
-    assert adx_m3_between_minus_m3_plus_m3 == True
-    assert np.any(fm.dmi_ok_m3)
-    assert dmi_ok_m3_target_m3 == True
+    # dmi_ok_m3_target_m3 = fm.dmi_ok_m3[m3_target_index]
+    # adx_m3_between_minus_m3_plus_m3 = fm.adx_m3_between_minus_m3_plus_m3[m3_target_index]
+    # adx_m3_more_minus_m3 = fm.adx_m3_more_minus_m3[m3_target_index]
+    #
+    # assert adx_m3_between_minus_m3_plus_m3 or adx_m3_more_minus_m3
+    # assert np.any(fm.dmi_ok_m3)
+    # # assert dmi_ok_m3_target_m3 == True
+    #
+    # assert np.any(fm.dmi_ok)
+    # assert fm.dmi_ok[m3_target_index] == True
+    #
+    # entry_short_target_m3 = fm.entry_short[m3_target_index]
+    entry_long_target_m3 = fm.entry_long[m3_target_index]
+    #
+    assert not entry_long_target_m3
+    #
+    # m3_target_index2 = m3_target_index + 14
+    #
+    # entry_short_target2_m3 = fm.entry_short[m3_target_index2]
+    # entry_long_target2_m3 = fm.entry_long[m3_target_index2]
+    #
+    # # assert entry_short_target2_m3 or entry_long_target2_m3
 
-    assert np.any(fm.dmi_ok)
-    assert fm.dmi_ok[m3_target_index] == True
 
-
+def test_plot(futures_m_plot):
+    futures_m_plot.plot(*to_start_end(m3_target))

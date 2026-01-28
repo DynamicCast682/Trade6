@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, Dict
 
 import pandas as pd
 import talib as ta
@@ -10,13 +10,20 @@ class FuturesM:
     def __init__(self, df_m1, **kwargs):
         self.frames_work = FramesWork(df_m1)
 
-        self.df_m1 = self.frames_work.df_m1.copy()
-        self.df_m3 = self.frames_work.df_m3.copy()
-        self.df_m5 = self.frames_work.df_m5.copy()
-        self.df_m15 = self.frames_work.df_m15.copy()
-        self.df_h1 = self.frames_work.df_h1.copy()
+        self.df_m1 = df_m1
 
-        self.frames = self.frames_work.frames
+        self.df_m3 = self.frames_work.m1_to('3T')
+        self.df_m5 = self.frames_work.m1_to('5T')
+        self.df_m15 = self.frames_work.m1_to('15T')
+        self.df_h1 = self.frames_work.m1_to('1H')
+
+        self.frames: Dict[str, pd.DataFrame] = dict(
+            m1=self.df_m1,
+            m3=self.df_m3,
+            m5=self.df_m5,
+            m15=self.df_m15,
+            h1=self.df_h1,
+        )
 
         self.trade_side = kwargs.get('trade_side', 'short')
         self.tick_buffer = float(kwargs.get('tick_buffer', 0.0))
@@ -167,13 +174,23 @@ class FuturesM:
         self.m15_down = (ind['CCI_M15'] < 0) & (ind['CCI_M15'] < ind['CCI_MA_M15'])
         self.m15_up   = (ind['CCI_M15'] > 0) & (ind['CCI_M15'] > ind['CCI_MA_M15'])
 
-        # DMI условие: на М15 И на М3: (ADX между -DI и +DI) ИЛИ (ADX > -DI)
-        self.dmi_ok_m15 = ind['ADX_M15'].between(ind['-DI_M15'], ind['+DI_M15']) | (ind['ADX_M15'] > ind['-DI_M15'])
-
+        self.adx_m15_between_minus_m15_plus_m15 = ind['ADX_M15'].between(ind['-DI_M15'], ind['+DI_M15'])
         self.adx_m3_between_minus_m3_plus_m3 = ind['ADX_M3'].between(ind['-DI_M3'],  ind['+DI_M3'])
-        self.dmi_ok_m3  = self.adx_m3_between_minus_m3_plus_m3  | (ind['ADX_M3']  > ind['-DI_M3'])
 
-        self.dmi_ok = self.dmi_ok_m15 & self.dmi_ok_m3
+        self.dmi_ok = self.adx_m15_between_minus_m15_plus_m15 & self.adx_m3_between_minus_m3_plus_m3
+
+
+        self.adx_more_minus_m3 = ind['ADX_M3'] > ind['-DI_M3']
+        self.adx_more_minus_m15 = ind['ADX_M15'] > ind['-DI_M15']
+        self.adx_more_minus = self.adx_more_minus_m3 & self.adx_more_minus_m15
+
+        self.adx_more_plus_m3 = ind['ADX_M3'] > ind['+DI_M3']
+        self.adx_more_plus_m15 = ind['ADX_M15'] > ind['+DI_M15']
+        self.adx_more_plus = self.adx_more_plus_m3 & self.adx_more_plus_m15
+
+
+        self.between_or_more_short = self.dmi_ok | self.adx_more_minus
+        self.between_or_more_long = self.dmi_ok | self.adx_more_plus
 
         # M3 триггеры (на M1 ffill)
         cci_m3    = ind['CCI_M3']
@@ -185,20 +202,20 @@ class FuturesM:
         cci_x_ma_up_m3 = (cci_m3.shift(1) < cci_ma_m3.shift(1)) & (cci_m3 >= cci_ma_m3)  # CCI ↑ через MA
 
         # Входы по ТЗ
-        entry_short = self.down_trend_h1 & self.m15_down & self.dmi_ok & (
+        self.entry_short = self.down_trend_h1 & self.m15_down & self.between_or_more_short & (
             cross0_dn_m3 | ((cci_ma_m3 < 0) & cci_x_ma_dn_m3)
         )
-        entry_long  = self.up_trend_h1   & self.m15_up   & self.dmi_ok & (
+        self.entry_long  = self.up_trend_h1   & self.m15_up   & self.between_or_more_long & (
             cross0_up_m3 | ((cci_ma_m3 > 0) & cci_x_ma_up_m3)
         )
 
         # вход только на закрытиях M3
         is_m3_close = df_m1.index.isin(df_m3.index)
-        entry_short &= is_m3_close
-        entry_long  &= is_m3_close
+        self.entry_short &= is_m3_close
+        self.entry_long  &= is_m3_close
 
         # Частичные выходы (M1) — направление по ТЗ
-        cci_ma_m1 = ind['CCI_MA_M1']
+        cci_ma_m1: pd.Series = ind['CCI_MA_M1']
         # SHORT: закрываем частями, когда CCI_MA_M1 пересекает 0 снизу-вверх
         tp_short_1 = (cci_ma_m1.shift(1) < 0) & (cci_ma_m1 >= 0)
         # LONG: закрываем частями, когда CCI_MA_M1 пересекает 0 сверху-вниз
@@ -211,8 +228,8 @@ class FuturesM:
         final_long  = cross0_dn_m3
 
         self.signals = pd.DataFrame({
-            'entry_short': entry_short.astype(bool),
-            'entry_long':  entry_long.astype(bool),
+            'entry_short': self.entry_short.astype(bool),
+            'entry_long':  self.entry_long.astype(bool),
             'tp_short_1':  tp_short_1.astype(bool),
             'tp_long_1':   tp_long_1.astype(bool),
             'final_short': final_short.astype(bool),

@@ -16,6 +16,8 @@ from test_consts import cny_figi
 
 from fixtures.futures_m import *
 from fixtures.real_frames import *
+from fixtures.plot import *
+from fixtures.mtf import *
 
 pd.set_option('display.max_columns', None)
 
