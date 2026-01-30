@@ -6,9 +6,11 @@ from typing import Optional, Union, Dict
 
 import numpy as np
 import pandas as pd
+import pytz
 
 TimestampLike = Union[pd.Timestamp, str]
 
+msk = pytz.FixedOffset(180)
 
 class TimeTargetTransform:
     TF_RULES: Dict[str, str] = {
@@ -23,7 +25,7 @@ class TimeTargetTransform:
         "m1": "1T",
     }
 
-    def __init__(self, target: TimestampLike, timeframe: str, df_m1: Optional[pd.DataFrame] = None):
+    def __init__(self, target: TimestampLike, *, timeframe: str = 'H1', df_m1: Optional[pd.DataFrame] = None):
         self.target = pd.Timestamp(target)
         self.timeframe = timeframe.lower()
         self.df_m1 = df_m1
@@ -43,17 +45,21 @@ class TimeTargetTransform:
 
         self.target_index: Optional[int] = None
         if self.df_m1 is not None:
+            if self.target > self.df_m1.index[-1]:
+                raise Exception("недостаточно котировок")
             # индекс target в df_m1 (если exact match). Если нет exact, попробуем nearest назад.
             if self.target in self.df_m1.index:
                 self.target_index = int(np.where(self.df_m1.index == self.target)[0][0])
                 # self.h4_target_index = int(np.where(self.df_m1.index == self.h4_target)[0][0])
             else:
                 raise ValueError()
+
     def closest(self, target):
         pos = self.df_m1.index.searchsorted(target, side="left")
         pos2 = self.df_m1.index.searchsorted(target, side="right") - 1
         return (self.df_m1.index[pos2] if pos2 >= 0 else None,
                 self.df_m1.index[pos] if pos < len(self.df_m1.index) else None)
+
     def near(self, df, delta):
         start, end = self.to_start_end(delta)
         return self.cut_dataframe(df, start, end)
@@ -82,6 +88,11 @@ class TimeTargetTransform:
     def to_start_end(self, delta):
         return self.target - delta, self.target + delta
 
+    def day_start_end(self):
+        day_start = self.target.to_pydatetime().replace(minute=0, hour=0)
+        day_end = day_start + datetime.timedelta(days=1)
+        return day_start, day_end
+
     def time_transform(self, to_: str) -> pd.Timestamp:
         to_ = to_.lower()
         if to_ not in self.TF_RULES:
@@ -91,7 +102,3 @@ class TimeTargetTransform:
 
         out = self.target.floor(rule)
         return out
-
-    def current_target(self) -> pd.Timestamp:
-        """Закрытие свечи на timeframe, переданном в __init__."""
-        return self.time_transform(self.timeframe)

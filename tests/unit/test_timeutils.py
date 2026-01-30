@@ -42,3 +42,8 @@ def test_target_index(mtf):
     log.info(w)
     assert len(w) != 0
     ttt = TimeTargetTransform(h1_target1, 'H1', mtf.df_m1)
+
+def test_last_day(mtf):
+    t = mtf.df_m1.index[-1].to_pydatetime()
+    TimeTargetTransform(t, df_m1=mtf.df_m1)
+    log.info(t)

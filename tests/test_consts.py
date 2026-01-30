@@ -9,13 +9,16 @@ sandbox_token = "t.uL7bQIC2J9LXce2HVK_QvKFU0wDb0jEgP34EJvnwVNb497JtGuXjUghQgNCO-
 
 cny_figi = "FUTCNY122500"
 crh2026_figi = "FUTCNY032600"
+svh2026_figi = "FUTSILV03260"
 
 candles_data = Path(abspath(os.path.join(dirname(__file__), 'data')))
 
 crh2026_data = candles_data / 'crh2026_data'
+svh2026_data = candles_data / 'svh2026_data'
 cny_data = candles_data / 'cny_data'
 
 crh2026_file_path_1min = crh2026_data / 'crh2026.1min.csv'
+svh2026_file_path_1min = svh2026_data / 'svh2026.1min.csv'
 
 cny_file_path_1min = cny_data / 'cny12.25.1min.csv'
 cny_file_path_3min = cny_data / 'cny12.25.3min.csv'

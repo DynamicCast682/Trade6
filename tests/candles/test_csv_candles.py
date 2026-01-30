@@ -10,7 +10,8 @@ from fixtures.real_frames import get_frame, get_all_frames
 from src.logger import log
 from src.market_data.FramesWork import FramesWork
 from src.market_data.tinkoff.TinkoffCandles import TinkoffCandles
-from test_consts import cny_figi, crh2026_data, crh2026_file_path_1min, crh2026_figi
+from test_consts import cny_figi, crh2026_data, crh2026_file_path_1min, crh2026_figi, svh2026_file_path_1min, \
+    svh2026_figi
 
 cny_file_path_1min = cny_data / 'cny12.25.1min.csv'
 cny_file_path_3min = cny_data / 'cny12.25.3min.csv'
@@ -52,6 +53,12 @@ async def test_download_crh2026_csv(sandbox_broker):
         (crh2026_file_path_1min, CandleInterval.CANDLE_INTERVAL_1_MIN, '1T'),
     ]
     await download(sandbox_broker, crh2026_figi, path_intervals)
+
+async def test_download_svh2026_csv(sandbox_broker):
+    path_intervals = [
+        (svh2026_file_path_1min, CandleInterval.CANDLE_INTERVAL_1_MIN, '1T'),
+    ]
+    await download(sandbox_broker, svh2026_figi, path_intervals)
 
 
 

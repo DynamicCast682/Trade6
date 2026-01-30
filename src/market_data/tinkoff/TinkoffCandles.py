@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+from decimal import Decimal
 
 import pandas as pd
 from tinkoff.invest import CandleInterval, HistoricCandle
@@ -35,6 +36,9 @@ class TinkoffCandles:
             )
         return candles_response.candles
 
+    def get_intervals(self, from_, to):
+        return get_intervals(self.interval, from_, to)
+
     async def candles_generator(self,
                                 from_: datetime.datetime = None,
                                 to: datetime.datetime = None
@@ -43,10 +47,10 @@ class TinkoffCandles:
             from_ = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
         if to is None:
             to = now()
-        time_pairs = get_intervals(self.interval, from_, to)
+        time_pairs = self.get_intervals(from_, to)
         tasks = [asyncio.create_task(self.candle_request(local_from, local_to)) for local_from, local_to in time_pairs]
-        for future in asyncio.as_completed(tasks):
-            for candle in await future:
+        for candles in await asyncio.gather(*tasks):
+            for candle in candles:
                 yield candle
 
     async def to_csv(self, path: str):
@@ -73,7 +77,6 @@ class TinkoffCandles:
             pbar.update(1)
 
         pbar.close()
-
 
     @staticmethod
     def estimate_total_candles(start: datetime.datetime, end: datetime.datetime, interval: CandleInterval) -> int:
@@ -143,24 +146,24 @@ class TinkoffCandles:
     #
     #             await asyncio.sleep(sleep_time)
 
+    # @staticmethod
+    # def candle_to_dict(candle: HistoricCandle):
+    #     return {
+    #         "open": candle.open.units + float('0.' + str(candle.open.nano)),
+    #         "high": candle.high.units + float('0.' + str(candle.high.nano)),
+    #         "low": candle.low.units + float('0.' + str(candle.low.nano)),
+    #         "close": candle.close.units + float('0.' + str(candle.close.nano)),
+    #         "volume": candle.volume,
+    #         "time": candle.time
+    #     }
+
     @staticmethod
     def candle_to_dict(candle: HistoricCandle):
         return {
-            "open": candle.open.units + float('0.' + str(candle.open.nano)),
-            "high": candle.high.units + float('0.' + str(candle.high.nano)),
-            "low": candle.low.units + float('0.' + str(candle.low.nano)),
-            "close": candle.close.units + float('0.' + str(candle.close.nano)),
+            "open": Decimal(candle.open.units) + Decimal(candle.open.nano) / Decimal(1_000_000_000),
+            "high": Decimal(candle.high.units) + Decimal(candle.high.nano) / Decimal(1_000_000_000),
+            "low": Decimal(candle.low.units) + Decimal(candle.low.nano) / Decimal(1_000_000_000),
+            "close": Decimal(candle.close.units) + Decimal(candle.close.nano) / Decimal(1_000_000_000),
             "volume": candle.volume,
             "time": candle.time
         }
-
-    @staticmethod
-    def candle_to_list(candle: HistoricCandle) -> list:
-        return [
-            candle.open.units + float('0.' + str(candle.open.nano)),
-            candle.high.units + float('0.' + str(candle.high.nano)),
-            candle.low.units + float('0.' + str(candle.low.nano)),
-            candle.close.units + float('0.' + str(candle.close.nano)),
-            candle.volume,
-            candle.time
-        ]

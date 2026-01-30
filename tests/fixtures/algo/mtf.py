@@ -1,6 +1,7 @@
 import pytest
 import pandas as pd
 import pytest
+import pytz
 
 from utils.timeutils import TimeTargetTransform
 
@@ -29,18 +30,26 @@ async def test_mtf_rendered(mtf_rendered):
     ...
 
 
-h1_target1 = pd.to_datetime("2025-12-29 18:00", utc=True)
+@pytest.fixture(scope='session')
+def last_day(mtf):
+    return TimeTargetTransform(mtf.df_m1.index[-1], df_m1=mtf.df_m1)
+
+h1_target1 = pd.to_datetime("2025-12-29 18:00", utc=False).tz_localize(pytz.FixedOffset(180))
 
 @pytest.fixture(scope='session')
 def mtf_ttt1(mtf):
-    return TimeTargetTransform(h1_target1,'H1', mtf.df_m1)
+    return TimeTargetTransform(h1_target1, df_m1=mtf.df_m1)
 
 
+fc_m1_target1 = pd.to_datetime("2026-01-28 09:25", utc=True)
 
 
+@pytest.fixture(scope='session')
+def mtf_fct1(mtf):
+    return TimeTargetTransform(fc_m1_target1,df_m1=mtf.df_m1)
 
-
-
+def test_mtf_fct1(mtf_fct1):
+    ...
 
 
 

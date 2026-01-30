@@ -26,7 +26,15 @@ class TinkoffConf:
                                target=self.target)
         return AsyncClient(token=self.token, target=self.target)
 
-class Configuration:
+class AlorConf:
+    refresh_token = ''
+
+class Broker:
     tinkoff = TinkoffConf()
+    alor = AlorConf()
+
+
+class Configuration:
+    broker = Broker()
 
 configuration = Configuration()
