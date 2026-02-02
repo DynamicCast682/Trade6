@@ -13,6 +13,7 @@ svh2026_figi = "FUTSILV03260"
 
 candles_data = Path(abspath(os.path.join(dirname(__file__), 'data')))
 
+plot_data = candles_data / 'plot'
 crh2026_data = candles_data / 'crh2026_data'
 svh2026_data = candles_data / 'svh2026_data'
 cny_data = candles_data / 'cny_data'

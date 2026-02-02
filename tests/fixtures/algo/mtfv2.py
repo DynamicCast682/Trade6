@@ -3,6 +3,7 @@ import pytest
 
 from fixtures.real_frames import get_frame
 from src.algorithms.DirectionalIndexMTF.DirectionalIndexMTFV2 import DirectionalIndexMTFV2
+from src.algorithms.DirectionalIndexMTF.v2.FirstPart import FirstPart
 from test_consts import svh2026_file_path_1min
 from utils.timeutils import TimeTargetTransform, msk
 
@@ -37,3 +38,10 @@ def mtfv2_ttt4(mtfv2):
 @pytest.fixture(scope='session')
 def svh2026_last_day(mtf):
     return TimeTargetTransform(mtf.df_m1.index[-1], df_m1=mtf.df_m1)
+
+@pytest.fixture(scope="session")
+def fp(mtfv2):
+    mtfv2.compute_all()
+    fp = FirstPart(mtfv2)
+    fp.build()
+    return fp

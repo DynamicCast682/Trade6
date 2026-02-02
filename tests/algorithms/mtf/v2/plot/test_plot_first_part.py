@@ -6,11 +6,8 @@ import plotly.graph_objects as go
 import pytest
 from plotly.subplots import make_subplots
 
-@pytest.fixture(scope="session")
-def fp(mtfv2):
-    mtfv2.compute_all()
-    mtfv2.build_first_part()
-    return mtfv2
+from src.logger import log
+
 
 def _clip_df(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
     m = (df.index >= start) & (df.index <= end)
@@ -23,19 +20,23 @@ def _clip_series(s: pd.Series, start: pd.Timestamp, end: pd.Timestamp) -> pd.Ser
 
 
 @pytest.mark.skipif(not sys.platform.startswith("win"), reason="")
-def test_plot_first_part(fp, svh2026_last_day):
+@pytest.mark.parametrize("ttt_name", ["mtfv2_ttt1", "mtfv2_ttt4", "svh2026_last_day"])
+def test_plot_first_part(request, fp, plot_path, ttt_name):
     """
     Визуализация:
       - свечи M1 из fp.dm_f1
       - входы LONG по fp.first_part_long_cond (bool на M1 шкале) зелёными треугольниками
       - строгая обрезка по start/end
     """
-    start, end = svh2026_last_day.day_start_end()
+    # start, end = svh2026_last_day.day_start_end()
+    # start, end = mtfv2_ttt1.day_start_end()
+    ttt = request.getfixturevalue(ttt_name)
+    start, end = ttt.day_start_end()
     start = pd.Timestamp(start)
     end = pd.Timestamp(end)
 
     # --- candles (M1) ---
-    dm = fp.df_m1
+    dm = fp.algo.df_m1
 
     # Предположения по структуре:
     # 1) индекс - datetime (M1)
@@ -54,7 +55,7 @@ def test_plot_first_part(fp, svh2026_last_day):
         raise AssertionError("После обрезки по start/end dm_f1 пустой")
 
     # --- long condition (bool on M1) ---
-    cond = fp.first_part_long_cond
+    cond = fp.long_cond
     if isinstance(cond, pd.Series):
         cond_s = cond
     else:
@@ -92,51 +93,78 @@ def test_plot_first_part(fp, svh2026_last_day):
                 marker=dict(symbol="triangle-up", size=10, color="green"),
             )
         )
-    di = {
-        "plus": fp.m1_ind["h1"]["+DI"],  # pd.Series или array-like на M1 шкале
-        "minus": fp.m1_ind["h1"]["-DI"],
-        "adx": fp.m1_ind["h1"]["ADX"],
-    }
-    di_cut = {}
-    for k, v in di.items():
-        if isinstance(v, pd.Series):
-            s = v
-        else:
-            s = pd.Series(v, index=dm.index)
+    labels = fp.sign_string
 
-        di_cut[k] = (
-            s.reindex(dm_cut.index)
-            .astype(float)
-        )
+    if isinstance(labels, pd.Series):
+        labels_s = labels
+    else:
+        labels_s = pd.Series(labels, index=dm.index)
+    labels_cut = labels_s.loc[start:end]
+    entry_labels = labels_cut.reindex(entry_idx)
+    log.info(f'{entry_labels}')
+
+    assert len(entry_idx) == len(entry_labels)
     fig.add_trace(
         go.Scatter(
-            x=dm_cut.index,
-            y=di_cut["plus"],
-            mode="lines",
-            name="+DI",
-            line=dict(width=1, color="green"),
+            x=entry_idx,
+            y=entry_y,
+            mode="markers",
+            marker=dict(symbol="triangle-up", size=10, color="green"),
+            customdata=entry_labels,
+            hovertemplate=(
+                "%{customdata}<br>"
+                "Time: %{x}<br>"
+                "Close: %{y}"
+                "<extra></extra>"
+            ),
+            name="LONG entries",
         )
     )
-
-    fig.add_trace(
-        go.Scatter(
-            x=dm_cut.index,
-            y=di_cut["minus"],
-            mode="lines",
-            name="-DI",
-            line=dict(width=1, color="red"),
-        )
-    )
-
-    fig.add_trace(
-        go.Scatter(
-            x=dm_cut.index,
-            y=di_cut["adx"],
-            mode="lines",
-            name="ADX",
-            line=dict(width=1, color="blue"),
-        )
-    )
+    # di = {
+    #     "plus": fp.m1_ind["h1"]["+DI"],  # pd.Series или array-like на M1 шкале
+    #     "minus": fp.m1_ind["h1"]["-DI"],
+    #     "adx": fp.m1_ind["h1"]["ADX"],
+    # }
+    # di_cut = {}
+    # for k, v in di.items():
+    #     if isinstance(v, pd.Series):
+    #         s = v
+    #     else:
+    #         s = pd.Series(v, index=dm.index)
+    #
+    #     di_cut[k] = (
+    #         s.reindex(dm_cut.index)
+    #         .astype(float)
+    #     )
+    # fig.add_trace(
+    #     go.Scatter(
+    #         x=dm_cut.index,
+    #         y=di_cut["plus"],
+    #         mode="lines",
+    #         name="+DI",
+    #         line=dict(width=1, color="green"),
+    #     )
+    # )
+    #
+    # fig.add_trace(
+    #     go.Scatter(
+    #         x=dm_cut.index,
+    #         y=di_cut["minus"],
+    #         mode="lines",
+    #         name="-DI",
+    #         line=dict(width=1, color="red"),
+    #     )
+    # )
+    #
+    # fig.add_trace(
+    #     go.Scatter(
+    #         x=dm_cut.index,
+    #         y=di_cut["adx"],
+    #         mode="lines",
+    #         name="ADX",
+    #         line=dict(width=1, color="blue"),
+    #     )
+    # )
 
     fig.update_layout(
         title="First part: M1 candles + LONG entries",
@@ -151,3 +179,5 @@ def test_plot_first_part(fp, svh2026_last_day):
     fig.update_xaxes(range=[start, end])
 
     fig.show(renderer="browser")
+    fig.write_html(str(plot_path), include_plotlyjs="cdn")
+    assert plot_path.exists()

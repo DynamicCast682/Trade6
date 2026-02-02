@@ -125,10 +125,21 @@ class DirectionalIndexMTF:
         return (a.shift(1) >= b.shift(1)) & (a < b)
 
     @staticmethod
+    def _cross_up(a: pd.Series, b: pd.Series) -> pd.Series:
+        # a пересекает b сверху вниз
+        return (a > b) & (a.shift(1) <= b.shift(1))
+
+    @staticmethod
+    def _cross_any(a: pd.Series, b: pd.Series):
+        return ((a - b) * (a.shift(1) - b.shift(1)) <= 0) & (a != b)
+
+    @staticmethod
     def _between_sorted(x: pd.Series, a: pd.Series, b: pd.Series) -> pd.Series:
         lo = pd.concat([a, b], axis=1).min(axis=1)
         hi = pd.concat([a, b], axis=1).max(axis=1)
         return (x >= lo) & (x <= hi)
+
+
 
     # ----------------- entry triggers -----------------
     def _long_trigger_on_tf(self, tf: str, ind: pd.DataFrame) -> pd.Series:
