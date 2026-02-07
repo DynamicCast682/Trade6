@@ -64,17 +64,18 @@ class TimeTargetTransform:
         start, end = self.to_start_end(delta)
         return self.cut_dataframe(df, start, end)
 
-    def to_utc(self, ts):
+    @staticmethod
+    def to_utc(ts):
         if ts is None:
             return None
         ts = pd.to_datetime(ts, utc=True, errors='coerce')
         if pd.isna(ts):
             raise ValueError("Невозможно распарсить дату/время.")
         return ts
-
-    def cut_dataframe(self, df, start, end):
-        ts_start = self.to_utc(start)
-        ts_end = self.to_utc(end)
+    @classmethod
+    def cut_dataframe(cls, df, start, end):
+        ts_start = cls.to_utc(start)
+        ts_end = cls.to_utc(end)
 
         if ts_start is not None:
             df = df[df.index >= ts_start]

@@ -14,12 +14,8 @@ from src.logger import log
 from src.market_data.tinkoff.TinkoffCandles import TinkoffCandles
 from test_consts import cny_figi
 
-from fixtures.algo.futures_m import *
 from fixtures.real_frames import *
-from fixtures.plot import *
-from fixtures.algo.mtf import *
 from fixtures.broker.alor import *
-from fixtures.algo.mtfv2 import *
 
 pd.set_option('display.max_columns', None)
 
