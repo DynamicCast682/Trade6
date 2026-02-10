@@ -20,33 +20,47 @@ void build_signals_batch(
     const unsigned int total_m,
 
     float* sls,
-    int16_t* signals,
-    float* deal_close_price
+    short int* signals,
+    float* deal_close_price,
+    unsigned short int* part_deal_exit_tfis,
+    float* debug
 ) {
     int task_id = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (task_id >= num_tasks) return;
 
-    uint16_t current_len = data_lens[task_id];
-    uint16_t current_offset = data_offsets[task_id];
+    unsigned long int current_len = data_lens[task_id];
+    unsigned long int current_offset = data_offsets[task_id];
 
     bool in_position = false;
+    bool block_trade = false;
     bool stage_cond_end = false;
     float current_price = 0.0f;
-    uint16_t current_tfi = 0;
+    unsigned short int current_tfi = 0;
     float current_sl = 0.0f;
-    int16_t current_size = 0;
+    short int current_size = 0;
+    const unsigned short int last_candle_offset = 10;
+    if (current_len <= last_candle_offset) {
+      return;
+    }
 
-    for (uint64_t i = current_offset; i < current_offset + current_len; i++) {
-      const uint32_t fi = current_tfi * total_m + i;
-      if (isnan(adx_frame[fi])) {
+    for (unsigned long int i = current_offset; i < current_offset + current_len; i++) {
+      const unsigned long int fi = current_tfi * total_m + i;
+      debug[i] = close[i];
+      if (block_trade) {
 
+      } else if (i == current_offset + current_len - last_candle_offset && in_position) {
+        signals[i] = -current_size;
+        deal_close_price[i] = close[i];
+        block_trade = true;
+      } else if (isnan(adx_frame[fi])) {
+        debug[i] = -1;
       } else if (scu[i] && !in_position) {
         in_position = true;
         stage_cond_end = false;
         current_price = close[i];
         current_tfi = sci[i];
-        current_sl = low[i] * 0.98f;
+        current_sl = low[i] * 0.998f;
         current_size = 100;
 
         signals[i] = current_size;
@@ -57,9 +71,11 @@ void build_signals_batch(
           signals[i] = -current_size;
           deal_close_price[i] = current_sl;
 
-        } else if ((adx_frame[fi] > plus_frame[fi]) && (adx_frame[fi] > minus_frame[fi]) && !stage_cond_end) {
+        }
+         else if ((adx_frame[fi] > plus_frame[fi]) && (adx_frame[fi] > minus_frame[fi]) && !stage_cond_end) {
+          part_deal_exit_tfis[i] = current_tfi;
           current_tfi = current_tfi + 1;
-          current_sl = current_price * 1.01f;
+          current_sl = current_price * 1.001f;
           current_size -= 10;
 
           signals[i] = -10;

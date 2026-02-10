@@ -60,6 +60,12 @@ async def test_download_svh2026_csv(sandbox_broker):
     ]
     await download(sandbox_broker, svh2026_figi, path_intervals)
 
+async def test_download_many(sandbox_broker):
+    path_intervals = [
+        (svh2026_file_path_1min, CandleInterval.CANDLE_INTERVAL_1_MIN, '1T'),
+    ]
+    await download(sandbox_broker, svh2026_figi, path_intervals)
+
 
 
 

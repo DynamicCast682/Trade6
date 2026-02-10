@@ -89,6 +89,10 @@ class TimeTargetTransform:
     def to_start_end(self, delta):
         return self.target - delta, self.target + delta
 
+    @classmethod
+    def last_day_start_end(cls, df):
+        return cls(df.index[-1]).day_start_end()
+
     def day_start_end(self):
         day_start = self.target.to_pydatetime().replace(minute=0, hour=0)
         day_end = day_start + datetime.timedelta(days=1)
