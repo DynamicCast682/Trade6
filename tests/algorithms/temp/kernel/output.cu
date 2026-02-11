@@ -1,5 +1,29 @@
 #include <math.h>
+#include <stdio.h>
+#include <stdint.h>
 #define DEBUG true
+
+struct TradeConsts {
+  unsigned int num_tasks;
+  unsigned int total_m;
+  uint64_t current_len;
+  uint64_t current_offset;
+  unsigned short int candles_offset;
+  float slmk;
+  float slpk;
+  uint64_t last_candle_index_p1;
+};
+
+__device__ float define_current_sl(
+  const TradeConsts* trade_consts
+) {
+  const bool join = false;
+  const bool end = false;
+  while (!join || !end) {
+    break;
+  }
+  return 1.0f;
+}
 
 extern "C" __global__
 void build_signals_batch(
@@ -23,14 +47,28 @@ void build_signals_batch(
     short int* signals,
     float* deal_close_price,
     unsigned short int* part_deal_exit_tfis,
-    float* debug
+    float* debug,
+    uint64_t* debug_task_id
 ) {
-    int task_id = blockIdx.x * blockDim.x + threadIdx.x;
+    const uint64_t task_id = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (task_id >= num_tasks) return;
+    debug_task_id[task_id] = task_id;
 
-    unsigned long int current_len = data_lens[task_id];
-    unsigned long int current_offset = data_offsets[task_id];
+
+    uint64_t current_len = data_lens[task_id];
+    uint64_t current_offset = data_offsets[task_id];
+
+    const TradeConsts trade_consts = {
+      num_tasks,
+      total_m,
+      current_len,
+      current_offset,
+      10,
+      0.998f,
+      1.001f,
+      current_offset + current_len
+    };
 
     bool in_position = false;
     bool block_trade = false;
@@ -39,28 +77,39 @@ void build_signals_batch(
     unsigned short int current_tfi = 0;
     float current_sl = 0.0f;
     short int current_size = 0;
-    const unsigned short int last_candle_offset = 10;
-    if (current_len <= last_candle_offset) {
+
+
+
+
+    if (trade_consts.current_len <= trade_consts.candles_offset) {
+      for (uint64_t i = trade_consts.current_offset; i < trade_consts.last_candle_index_p1; i++) {
+        debug[i] = -1.0f;
+      }
       return;
     }
 
-    for (unsigned long int i = current_offset; i < current_offset + current_len; i++) {
-      const unsigned long int fi = current_tfi * total_m + i;
-      debug[i] = close[i];
-      if (block_trade) {
 
-      } else if (i == current_offset + current_len - last_candle_offset && in_position) {
-        signals[i] = -current_size;
-        deal_close_price[i] = close[i];
-        block_trade = true;
+    for (uint64_t i = trade_consts.current_offset; i < trade_consts.last_candle_index_p1; i++) {
+      const uint64_t fi = current_tfi * total_m + i;
+      debug[i] = close[i];
+      if (i <= trade_consts.current_offset + trade_consts.candles_offset) {
+
+      } else if (i >= trade_consts.last_candle_index_p1 - trade_consts.candles_offset) {
+        if (in_position) {
+          signals[i] = -current_size;
+          deal_close_price[i] = close[i];
+          in_position = false;
+        }
+
+
       } else if (isnan(adx_frame[fi])) {
-        debug[i] = -1;
+        debug[i] = -1.0f;
       } else if (scu[i] && !in_position) {
         in_position = true;
         stage_cond_end = false;
         current_price = close[i];
         current_tfi = sci[i];
-        current_sl = low[i] * 0.998f;
+        current_sl = low[i] * trade_consts.slmk;
         current_size = 100;
 
         signals[i] = current_size;
@@ -75,7 +124,7 @@ void build_signals_batch(
          else if ((adx_frame[fi] > plus_frame[fi]) && (adx_frame[fi] > minus_frame[fi]) && !stage_cond_end) {
           part_deal_exit_tfis[i] = current_tfi;
           current_tfi = current_tfi + 1;
-          current_sl = current_price * 1.001f;
+          current_sl = current_price * trade_consts.slpk;
           current_size -= 10;
 
           signals[i] = -10;
