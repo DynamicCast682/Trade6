@@ -8,7 +8,7 @@ enable_language(CUDA)
 set(CMAKE_CUDA_ARCHITECTURES 75)  # для RTX 2060/2070/2080
 
 # Добавляем файл
-add_executable(output output.cu)
+add_executable(output output.cu dmi.cuh dmi_realtime.cu)
 
 # Опции
 set_target_properties(output PROPERTIES

@@ -34,8 +34,8 @@ class FramesWork:
     return pd.DataFrame({
       "+DI": plus,
       "-DI": minus,
-      "ADX": adx
-    })
+      "ADX": adx,
+    }, index=df.index)
 
   @staticmethod
   def check_frame_step(df: pd.DataFrame, expected_freq: str):
